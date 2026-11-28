@@ -8,7 +8,7 @@ import type {
 } from "../categorisation/recurrence";
 import { convertRows } from "../fx/converter";
 import type { Converter } from "../fx/converter";
-import { cashFlowAccountsOf } from "./account-types";
+import { cashFlowAccountsOf, cashFlowAccountTypesSql, savingCategoriesSql } from "./account-types";
 import { AGGREGATION_MODES } from "./aggregation";
 import type { AggregationMode } from "./aggregation";
 import {
@@ -30,6 +30,7 @@ import { escapeLikePattern } from "./like-pattern";
 import {
   CATEGORY_GROUP_OF,
   CATEGORY_GROUPS,
+  INTERNAL_TRANSFER_CATEGORY,
   SPENDING_CATEGORIES,
 } from "./taxonomy";
 import type { CategoryGroup, SpendingCategory } from "./taxonomy";
@@ -507,6 +508,11 @@ export const cashFlow = async (
   };
 };
 
+const effectiveCategorySql = `COALESCE(t."category", t."resolvedCategory", 'uncategorised')`;
+export const countedMerchantPredicateSql = `t."exclusion" IS NULL
+AND NOT ba."excluded"
+AND ${cashFlowAccountTypesSql('ba."type"')}
+AND ((NOT t."isInternalTransfer" AND ${effectiveCategorySql} <> '${INTERNAL_TRANSFER_CATEGORY}') OR (t."isInternalTransfer" AND ${savingCategoriesSql(effectiveCategorySql)}) OR (t."isInternalTransfer" AND t."exchangeFeeMinor" > 0))`;
 export const merchantTotals = async (
   userId: string,
   {
@@ -535,6 +541,7 @@ export const merchantTotals = async (
       AND COALESCE(t."counterpartyName", t."normalisedDescriptor") <> ''
       AND ($4::text IS NULL OR COALESCE(t."counterpartyName", t."normalisedDescriptor") ILIKE '%' || $4 || '%')
       AND ($5::text IS NULL OR t."accountId" = $5)
+      AND ${countedMerchantPredicateSql}
       ${signPredicate}`;
 
   const merchantsSql = `SELECT
