@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { cashFlowAccountsOf } from "./account-types";
 import {
   cashFlowPeriodsOf,
+  countedMerchantPredicateSql,
   countedTransactionsWhere,
   sankeyOf,
   statRowOf,
@@ -152,5 +153,26 @@ describe("sankeyOf", () => {
     expect(sankey.incomeNodes).toEqual([{ name: "Employer", value: 150_000 }]);
     expect(sankey.totalExpenses).toBe(5000);
     expect(sankey.moneyLeft).toBe(145_000);
+  });
+});
+
+describe("countedMerchantPredicateSql", () => {
+  it("leaves out excluded transactions", () => {
+    expect(countedMerchantPredicateSql).toContain(`t."exclusion" IS NULL`);
+  });
+  it("leaves out transactions of excluded accounts", () => {
+    expect(countedMerchantPredicateSql).toContain(`NOT ba."excluded"`);
+  });
+  it("leaves out internal transfers", () => {
+    expect(countedMerchantPredicateSql).toContain(`NOT t."isInternalTransfer"`);
+    expect(countedMerchantPredicateSql).toContain("internal-transfer");
+  });
+  it("keeps only cash-flow account types", () => {
+    expect(countedMerchantPredicateSql).toContain(`ba."type"`);
+    expect(countedMerchantPredicateSql).toContain("CHECKING");
+  });
+  it("keeps saving internal transfers and exchange-fee internal transfers", () => {
+    expect(countedMerchantPredicateSql).toContain("savings");
+    expect(countedMerchantPredicateSql).toContain(`t."exchangeFeeMinor" > 0`);
   });
 });
